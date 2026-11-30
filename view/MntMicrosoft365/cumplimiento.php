@@ -18,6 +18,7 @@ if (empty($_SESSION['planner_csrf'])) {
 
 <head>
     <?php require_once __DIR__ . '/../MainHead/head.php'; ?>
+    <link rel="stylesheet" href="../../public/css/planner.css">
     <title>Cumplimiento mensual Planner</title>
 </head>
 
@@ -49,11 +50,14 @@ if (empty($_SESSION['planner_csrf'])) {
                                     </select></div>
                                 <div class="col-md-4 form-group d-flex align-items-end flex-wrap">
                                     <button type="button" id="planner_grupos_cargar"
-                                        class="btn btn-outline-primary mr-2 mb-1">Consultar grupos Microsoft 365</button>
-                                    <button type="button" id="planner_consultar" class="btn btn-primary mb-1" disabled>Consultar</button>
+                                        class="btn btn-outline-primary mr-2 mb-1">Consultar grupos Microsoft
+                                        365</button>
+                                    <button type="button" id="planner_consultar" class="btn btn-primary mb-1"
+                                        disabled>Consultar</button>
                                 </div>
                             </div>
-                            <p id="planner_aviso" role="status" class="alert alert-info">Seleccione el período y consulte
+                            <p id="planner_aviso" role="status" class="alert alert-info">Seleccione el período y
+                                consulte
                                 primero los grupos Microsoft 365.</p>
                             <details id="planner_asociacion">
                                 <summary>Seleccionar y validar plan mensual</summary>
@@ -147,7 +151,7 @@ if (empty($_SESSION['planner_csrf'])) {
                 <div class="modal-body">
                     <p id="planner_detalle_plan"></p>
                     <div class="table-responsive">
-                        <table id="planner_detalle" class="table table-bordered" style="width:100%">
+                        <table id="planner_detalle" class="table table-hover planner-tabla-detalle" style="width:100%">
                             <thead>
                                 <tr>
                                     <th>Tarea</th>

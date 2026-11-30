@@ -1,0 +1,44 @@
+    /* Tabla de detalle de tareas Planner */
+    #planner_detalle {
+        border-collapse: separate !important;
+        border-spacing: 0 7px;
+    }
+
+    /* Encabezado azul */
+    #planner_detalle thead th {
+        background-color: #007bff;
+        color: #fff;
+        border: none;
+        padding: 13px 12px;
+        vertical-align: middle;
+        font-weight: 600;
+    }
+
+    /* Filas con sombra */
+    #planner_detalle tbody tr {
+        background-color: #fff;
+        box-shadow: 0 3px 9px rgba(0, 0, 0, 0.12);
+        transition: background-color 0.2s ease;
+    }
+
+    /* Celdas */
+    #planner_detalle tbody td {
+        padding: 12px;
+        vertical-align: middle;
+        border-color: #edf0f2;
+        background-color: transparent;
+    }
+
+    /* Resaltar fila al pasar el mouse */
+    #planner_detalle tbody tr:hover {
+        background-color: #eef6ff;
+    }
+
+    /* Bordes redondeados de cada fila */
+    #planner_detalle tbody tr td:first-child {
+        border-radius: 6px 0 0 6px;
+    }
+
+    #planner_detalle tbody tr td:last-child {
+        border-radius: 0 6px 6px 0;
+    }

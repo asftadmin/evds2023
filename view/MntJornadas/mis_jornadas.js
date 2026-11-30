@@ -284,19 +284,14 @@ function inicializarRangoFechas() {
  * el empleado.
  */
 function inicializarRangoReporteFirma() {
-    const inicio = moment().subtract(1, 'month').startOf('month');
-    const fin = moment();
-
-    $('#reporte_fechas').daterangepicker({
-        startDate: inicio,
-        endDate: fin,
+    JornadasPeriodo.inicializar('#reporte_fechas', {
         showDropdowns: true,
-        maxDate: fin,
         locale: {
             format: 'YYYY-MM-DD',
             separator: ' - ',
             applyLabel: 'Aplicar',
             cancelLabel: 'Cancelar',
+            customRangeLabel: 'Otro período',
             daysOfWeek: [
                 'Do',
                 'Lu',

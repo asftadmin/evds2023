@@ -138,6 +138,66 @@ class JornadaContable extends Conectar {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /** Excluye una jornada pendiente del proceso contable, conservando su historia. */
+    public function marcar_no_liquidada($jornada_id, $motivo, $user_id) {
+        $motivo = trim($motivo);
+        if ($motivo === '' || mb_strlen($motivo) > 1000) {
+            throw new InvalidArgumentException('Indique un motivo de hasta 1000 caracteres.');
+        }
+        $conectar = parent::Conexion();
+        try {
+            $conectar->beginTransaction();
+            // Serializa esta decisión con el cierre de lotes: ningún snapshot puede
+            // publicarse con una lectura anterior al cambio de estado.
+            $conectar->exec('LOCK TABLE jornada_lotes_reporte IN EXCLUSIVE MODE');
+            $stmt = $conectar->prepare("SELECT j.*, e.je_codigo
+                FROM jornadas_trabajo j
+                INNER JOIN jornada_estados e ON e.je_id = j.jornada_estado_id
+                WHERE j.jornada_id = ? FOR UPDATE OF j");
+            $stmt->execute([$jornada_id]);
+            $jornada = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$jornada || $jornada['je_codigo'] !== 'PENDIENTE_LIQUIDACION') {
+                throw new RuntimeException('Solo puede marcar como no liquidada una jornada pendiente de liquidación. Actualice la consulta.');
+            }
+            $stmt = $conectar->prepare("SELECT EXISTS (
+                SELECT 1 FROM jornada_lote_empleados le
+                INNER JOIN jornada_lotes_reporte l ON l.jlot_id = le.jlot_id
+                WHERE le.empleado_id = ? AND l.jlot_estado = 'CERRADO'
+                  AND ?::date BETWEEN le.jle_desde AND le.jle_hasta
+            )");
+            $stmt->execute([$jornada['empleado_id'], $jornada['jornada_inicio']]);
+            if ($stmt->fetchColumn()) {
+                throw new RuntimeException('La jornada pertenece al período de un lote cerrado. Utilice el proceso de corrección del lote.');
+            }
+            // Igual que LIQUIDADO, permite actualizar instalaciones existentes
+            // sin crear estructuras ni cambiar estados al abrir la pantalla.
+            $conectar->exec("INSERT INTO jornada_estados (je_codigo, je_nombre, je_estado)
+                VALUES ('NO_LIQUIDADA', 'No liquidada', 1)
+                ON CONFLICT (je_codigo) DO NOTHING");
+            $estado = $conectar->query("SELECT je_id FROM jornada_estados
+                WHERE je_codigo = 'NO_LIQUIDADA' AND je_estado = 1")->fetchColumn();
+            if ($estado === false) {
+                throw new RuntimeException('El estado No liquidada no está habilitado.');
+            }
+            $stmt = $conectar->prepare('UPDATE jornadas_trabajo
+                SET jornada_estado_id = ?, jornada_fecha_actualizacion = CURRENT_TIMESTAMP
+                WHERE jornada_id = ?');
+            $stmt->execute([(int)$estado, $jornada_id]);
+            $stmt = $conectar->prepare("INSERT INTO jornada_auditoria (
+                jornada_id, jaud_accion, jaud_estado_anterior, jaud_estado_nuevo,
+                jaud_motivo, jaud_usuario_id
+            ) VALUES (?, 'NO_LIQUIDAR_CONTABILIDAD', ?, 'NO_LIQUIDADA', ?, ?)");
+            $stmt->execute([$jornada_id, $jornada['je_codigo'], $motivo, $user_id]);
+            $conectar->commit();
+            return ['jornada_id' => (int)$jornada_id, 'estado_codigo' => 'NO_LIQUIDADA'];
+        } catch (Throwable $e) {
+            if ($conectar->inTransaction()) {
+                $conectar->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     /**
      * Clasifica una jornada aprobada o pendiente de liquidación y reemplaza de forma
      * atómica cualquier cálculo anterior.
@@ -185,7 +245,7 @@ class JornadaContable extends Conectar {
                             ON estado.je_id = otra.jornada_estado_id
                         WHERE otra.empleado_id = ?
                           AND otra.jornada_id <> ?
-                          AND estado.je_codigo NOT IN ('RECHAZADO', 'ANULADO')
+                          AND estado.je_codigo NOT IN ('RECHAZADO', 'ANULADO', 'NO_LIQUIDADA')
                           AND otra.jornada_inicio < ?
                           AND otra.jornada_fin > ?
                     )";
@@ -420,7 +480,7 @@ class JornadaContable extends Conectar {
 
         $where = [
             "j.jornada_inconsistente = 1",
-            "e.je_codigo <> 'ANULADO'",
+            "e.je_codigo NOT IN ('ANULADO', 'NO_LIQUIDADA')",
             "j.jornada_inicio::date >= :fecha_desde::date",
             "j.jornada_inicio::date <= :fecha_hasta::date"
         ];

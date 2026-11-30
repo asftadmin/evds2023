@@ -350,7 +350,7 @@ if (empty($_SESSION['csrf_jornadas'])) {
                                     aria-labelledby="tab-reporte-firma">
                                     <div class="alert alert-info py-2">
                                         <i class="fas fa-info-circle mr-1"></i>
-                                        Seleccione el rango de fechas que desea
+                                        Seleccione el período del día 16 al 15 que desea
                                         revisar. El reporte incluirá únicamente
                                         jornadas aprobadas y disponibles para firma.
                                     </div>
@@ -362,7 +362,8 @@ if (empty($_SESSION['csrf_jornadas'])) {
                                             </label>
 
                                             <input type="text" class="form-control" id="reporte_fechas"
-                                                autocomplete="off">
+                                                autocomplete="off" readonly
+                                                aria-label="Período del reporte del día 16 al 15">
                                         </div>
 
                                         <div class="col-md-7 d-flex align-items-end flex-wrap jornada-acciones">

@@ -580,7 +580,7 @@ class JornadaReporteContable extends Conectar
                 INNER JOIN empleados emp ON emp.id_empl = j.empleado_id
                 INNER JOIN jornada_estados estado ON estado.je_id = j.jornada_estado_id
                 WHERE j.jornada_inicio::date <= ?::date
-                  AND estado.je_codigo NOT IN ('ANULADO', 'RECHAZADO') AND emp.esta_empl = 1
+                  AND estado.je_codigo NOT IN ('ANULADO', 'RECHAZADO', 'NO_LIQUIDADA') AND emp.esta_empl = 1
                 UNION
                 SELECT e.empleado_id FROM jornada_lote_empleados e
                 INNER JOIN jornada_lotes_reporte l ON l.jlot_id = e.jlot_id
@@ -624,7 +624,7 @@ class JornadaReporteContable extends Conectar
              FROM jornadas_trabajo j
              INNER JOIN jornada_estados estado ON estado.je_id = j.jornada_estado_id
              WHERE j.empleado_id = ? AND j.jornada_inicio::date <= ?::date
-               AND estado.je_codigo NOT IN ('ANULADO', 'RECHAZADO')";
+               AND estado.je_codigo NOT IN ('ANULADO', 'RECHAZADO', 'NO_LIQUIDADA')";
         $parametros = [$empleado_id, $corte];
         // Sin cierre previo se conserva la primera jornada válida registrada.
         if ($fecha_base) {
@@ -657,13 +657,13 @@ class JornadaReporteContable extends Conectar
 
         $sql = "SELECT
                     COUNT(*) FILTER (
-                        WHERE estado.je_codigo NOT IN ('RECHAZADO', 'ANULADO')
+                        WHERE estado.je_codigo NOT IN ('RECHAZADO', 'ANULADO', 'NO_LIQUIDADA')
                     )::integer AS registradas,
                     COUNT(*) FILTER (
                         WHERE estado.je_codigo IN ('APROBADO', 'PENDIENTE_LIQUIDACION', 'LIQUIDADO')
                     )::integer AS aprobadas,
                     COUNT(*) FILTER (
-                        WHERE estado.je_codigo NOT IN ('APROBADO', 'PENDIENTE_LIQUIDACION', 'LIQUIDADO', 'RECHAZADO', 'ANULADO')
+                        WHERE estado.je_codigo NOT IN ('APROBADO', 'PENDIENTE_LIQUIDACION', 'LIQUIDADO', 'RECHAZADO', 'ANULADO', 'NO_LIQUIDADA')
                     )::integer AS sin_aprobar,
                     COUNT(*) FILTER (
                         WHERE estado.je_codigo IN (

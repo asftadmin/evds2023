@@ -1,8 +1,7 @@
 <?php
-require_once "../../config/conexion.php";
+require_once '../../config/conexion.php';
 
-if (isset($_SESSION["user_id"])) {
-
+if (isset($_SESSION['user_id'])) {
     $permiso_token = bin2hex(random_bytes(16));
     $_SESSION['permiso_token'] = $permiso_token;
 
@@ -15,7 +14,7 @@ if (isset($_SESSION["user_id"])) {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <?php require_once("../MainHead/head.php") ?>
+    <?php require_once ('../MainHead/head.php') ?>
     <link rel="stylesheet" href="../../public/css/inicio.css">
     <title>EVALUACIÓN DESEMPEÑO</title>
 
@@ -35,10 +34,10 @@ if (isset($_SESSION["user_id"])) {
     <!-- Site wrapper -->
     <div class="wrapper">
         <!-- Navbar -->
-        <?php require_once("../MainNav/nav.php") ?>
+        <?php require_once ('../MainNav/nav.php') ?>
         <!-- /.navbar -->
 
-        <?php require_once("../MainMenu/menu.php") ?>
+        <?php require_once ('../MainMenu/menu.php') ?>
 
         <!-- Content Wrapper. Contains page content -->
         <div class="content-wrapper">
@@ -60,7 +59,7 @@ if (isset($_SESSION["user_id"])) {
             </section>
 
             <!-- Main content -->
-            <section class="content">
+            <section class="content pb-2">
 
                 <!-- Default box -->
                 <div class="card">
@@ -187,7 +186,7 @@ if (isset($_SESSION["user_id"])) {
         </div>
         <!-- /.content-wrapper -->
 
-        <?php require_once("../MainFooter/footer.php") ?>
+        <?php require_once ('../MainFooter/footer.php') ?>
 
 
         <!-- Control Sidebar -->
@@ -198,9 +197,9 @@ if (isset($_SESSION["user_id"])) {
     </div>
     <!-- ./wrapper -->
 
-    <?php require_once("modalFirma.php") ?>
+    <?php require_once ('modalFirma.php') ?>
 
-    <?php require_once("../MainJS/JS.php") ?>
+    <?php require_once ('../MainJS/JS.php') ?>
     <script src="../../config/config.js"></script>
     <script type="text/javascript" src="permiso.js"></script>
 </body>
@@ -208,6 +207,6 @@ if (isset($_SESSION["user_id"])) {
 </html>
 <?php
 } else {
-    header("location:" . Conectar::ruta() . "index.php");
+    header('location:' . Conectar::ruta() . 'index.php');
 }
 ?>

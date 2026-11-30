@@ -1,3 +1,95 @@
+# Plan de actualización de EVDS 2023
+
+Actualizado: 2026-11-30 (America/Bogota).
+
+## Alcance de esta revisión
+
+Estado obtenido del código local, las dependencias, el historial Git y los cambios sin versionar. La revisión documental inicial no acredita el estado operativo de PostgreSQL, Microsoft Graph, Apache ni el Programador de tareas. Las pruebas históricas conservan su fecha original. La implementación posterior de No liquidada y sus pruebas aisladas se detallan a continuación.
+
+Último commit observado: `3f8fc6b`, del 2026-11-24, externalización de credenciales SMTP y FTP. Los registros anteriores de este documento se conservan después del plan vigente como evidencia histórica. Si difieren sobre disponibilidad o despliegue, se requiere comprobar el entorno antes de darlos por resueltos.
+
+## Estado funcional actual
+
+| Área | Código disponible | Seguimiento |
+| --- | --- | --- |
+| Personal y permisos | Empleados, cargos, grupos, usuarios, roles, menús, permisos, bandejas y consulta mensual gerencial. | Validar los flujos afectados al desplegar cambios. |
+| Evaluación de desempeño | Evaluaciones, consultas por período y reporte individual TCPDF. | Mantener pendiente la generación con datos reales indicada en el historial. |
+| Jornadas | Registro propio y de equipo, aprobaciones, confirmaciones, firmas, liquidación, lotes, PDF/Excel y cruce BioTime. | Completar correcciones de Gestión Humana y resolución persistente de inconsistencias. |
+| Control de firmas | Vista de seguimiento, consulta por jefe/equipo, confirmación del empleado y descarga individual PDF. | Validar con sesión real los ajustes incorporados hasta el 24 de noviembre. |
+| BioTime | Dashboard, balance contra permisos, marcaciones personales y PDF institucional. | Validación integral del cruce y ajustes con el servicio real. |
+| Soporte Nómina | Carga XLSX, tarifas, borradores y contabilización. | Validación visual con Excel real; liquidación y vistas gerenciales pendientes según el alcance histórico. |
+| Tickets de Sistemas | Creación y consulta con soportes mediante la API de preoperacional. | Comprobar despliegue coordinado, token e integración real de los soportes. |
+| Microsoft 365 | Transporte Graph y vinculación de usuarios corporativos. | Revisar vinculaciones y duplicados con administración. |
+| Planner administrativo | Consulta mensual, asociación de planes, puntuación y persistencia/cierre por CLI. | Verificar despliegue y programación; el estado operativo no se consultó en esta revisión. |
+| Planner gerencial | Nuevo dashboard local que consulta capturas y cierres guardados. | Archivos sin versionar; pendiente validación funcional, acceso por perfil e incorporación al despliegue. |
+
+## Cambios recientes identificados
+
+### Liquidación: excluir jornadas como No liquidada (2026-11-30)
+
+Estado: implementado y validado con PostgreSQL aislado y Chrome/API simulada; sin modificaciones de jornadas ni lotes operativos durante el desarrollo.
+
+- En Liquidación, una fila con estado de jornada PENDIENTE_LIQUIDACION ofrece Acciones → Marcar como no liquidada. Solicita confirmación y motivo de hasta 1000 caracteres; conserva la jornada y sus segmentos anteriores como evidencia. No incluye reversión ni cambio masivo de estado.
+- El endpoint marcarNoLiquidada de controller/jornada_contable.php exige Contabilidad, permiso de menú liquidacion, POST, sesión y CSRF. El modelo valida nuevamente el estado bajo bloqueo y registra usuario de sesión, motivo y transición en jornada_auditoria.
+- NO_LIQUIDADA queda fuera de candidatos y fecha inicial sugerida de nuevos lotes, pendientes, inconsistencias y totales contables. No puede clasificarse ni generar segmentos nuevos. Los snapshots ya usan una lista de estados elegibles que la excluye; los segmentos anteriores no entran al reporte.
+- Un lote existente en borrador se actualiza mediante Validar de nuevo; mantiene fechas y ajustes previos del empleado. Si solo quedan jornadas excluidas, pasa a SIN_NOVEDAD. Los nuevos lotes omiten empleados cuya única actividad elegible haya sido excluida.
+- La operación se serializa con los cierres mediante un bloqueo transaccional breve de jornada_lotes_reporte. Se rechaza el cambio cuando la fecha de la jornada pertenece al período del empleado en un lote CERRADO; sus snapshots permanecen intactos.
+- Se añaden los filtros de jornada No liquidada y clasificación No aplica. Las filas excluidas no participan en selección/liquidación masiva. Se corrigió el clic de las casillas para que Responsive no restablezca su valor antes del evento de selección.
+- database/migrations/20261130_estado_no_liquidada_jornadas.sql registra el estado de forma idempotente. La primera acción válida también lo registra dentro de su transacción, siguiendo el mecanismo existente de LIQUIDADO; abrir o consultar la pantalla no crea estados.
+- Validación: tests/jornadas_no_liquidada.php (26 comprobaciones: transición, auditoría, rollback, estados rechazados, lotes anteriores/nuevos, cierre real, snapshot y concurrencia), tests/jornadas_no_liquidada_http.php (11 escenarios de despacho y acceso) y tests/jornadas_no_liquidada_vista.cjs (Chrome, escritorio/móvil, confirmación, errores, POST/CSRF, filtros y selección). Regresión tests/jornadas_reporte_inicio.php satisfactoria; sintaxis PHP/JavaScript correcta.
+
+### Liquidación: selector de períodos correspondientes (2026-11-30)
+
+- Liquidación carga `periodo_jornadas.js` y utiliza ciclos completos del día 16 al 15, con período anterior inicial y accesos a período actual, anterior y hace dos períodos. Otro período se normaliza al ciclo de su fecha inicial.
+- Restablecer vuelve al ciclo anterior. Se recuperan únicamente rangos guardados que correspondan a ciclos completos; los rangos libres anteriores se descartan conservando trabajador y estados. El input es de solo lectura para seleccionar desde el calendario y el ciclo actual no se recorta a la fecha de hoy.
+- Validado con `tests/jornadas_periodos.cjs`, sintaxis PHP/JavaScript y Chrome con API simulada: inicio, selección de ciclo actual completo, parámetros de consulta, restablecimiento y recuperación de filtros válidos/inválidos. Regresión de la acción No liquidada satisfactoria.
+
+### Mis jornadas: período del reporte para firma (2026-11-30)
+
+- `inicializarRangoReporteFirma()` utiliza `JornadasPeriodo.inicializar()` para el input `reporte_fechas`: ciclo 16–15, período anterior inicial, opciones actual/anteriores y normalización de otro período. Se retira el límite de hoy para conservar completo el ciclo actual y el input queda de solo lectura.
+- Validado con sintaxis PHP/JavaScript, pruebas de cortes y Chrome/API simulada: período inicial, actual completo, parámetros de consulta y limpieza del reporte/firma disponible al cambiar de ciclo. Regresión del PDF desde Historial satisfactoria.
+
+### Jornadas y control de firmas (20 al 24 de noviembre)
+
+- Se incorporó `view/MntJornadas/control_firmas.php` con su JavaScript y la operación `listarControlFirmas` en `controller/jornada.php`; `Jornada::listar_control_firmas()` concentra la consulta del equipo del jefe.
+- La vista distingue confirmación del empleado y firma del reporte, permite filtros y ofrece PDF individual mediante `controller/jornada_exportar.php?tipo=pdf_borrador_equipo`.
+- `view/MntJornadas/periodo_jornadas.js` centraliza ciclos del día 16 al 15 y selecciona inicialmente el período anterior. Existe la prueba `tests/jornadas_periodos.cjs`.
+- El historial Git registra correcciones de carga de inconsistencias, identificación del empleado en equipo individual y consulta/presentación de confirmaciones y firmas. No se repitieron pruebas funcionales en esta revisión.
+
+### Configuración SMTP y FTP (24 de noviembre)
+
+- `config/MailHelper.php` obtiene la configuración de correo desde `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_PORT` y `MAIL_FROM_NAME`.
+- Los adjuntos FTP utilizan `FTP_HOST`, `FTP_USERNAME` y `FTP_PASSWORD`.
+- Verificar que esas variables estén disponibles en el proceso PHP/Apache del entorno de destino. Esta actualización no comprueba envíos ni descargas FTP.
+
+### Planner: cambios locales presentes al 30 de noviembre
+
+- `models/Planner.php` restringe la consulta de empleados al correo con dominio exacto `asfaltart.com`, normalizado sin espacios externos y sin distinguir mayúsculas. Incluye usuarios sin Object ID para señalar vinculaciones pendientes.
+- `view/MntMicrosoft365/cumplimiento.js` aplica el conjunto de empleados corporativos a las filas e indicadores. El detalle inicia con cinco tareas y permite tamaños 5, 10, 15, 20, 50 y 100; `public/css/planner.css` añade su presentación.
+- `view/MntPlannerGerencia/dashboard.php` y `dashboard.js`, `controller/planner_gerencia.php`, `models/PlannerGerencia.php` y `public/css/dashboard.css` forman el dashboard nuevo, actualmente sin versionar.
+- El dashboard gerencial lee únicamente PostgreSQL: última captura del mes abierto o informe consolidado de un período cerrado. Lista hasta 60 períodos asociados y construye una tendencia con los 12 más recientes. Ofrece filtros, tarjetas, ranking, seguimiento y detalle de tareas; los períodos sin evidencia no reciben cifras calculadas.
+- El cumplimiento agregado se pondera por tareas evaluables: `(puntuales + 0.5 * tardías) / evaluables * 100`. Sin evaluables se presenta sin calificación. La consulta no modifica las notas ni las evidencias guardadas.
+- El endpoint gerencial exige sesión, POST y CSRF. El código delega el acceso por perfil al mecanismo externo del sistema y no contiene una comprobación explícita del permiso gerencial; debe verificarse antes de habilitarlo.
+- También hay cambios locales en `config/conexion.php`, `config/config.js` y presentación de `view/MntPermisosp/permiso.php`. Se documenta su existencia sin copiar valores de conexión ni sobrescribir esos archivos.
+
+## Trabajo pendiente priorizado
+
+1. **Validar y completar la entrega local de Planner.** Revisar el acceso gerencial por perfil, su entrada en el menú y las regresiones del filtro corporativo; probar meses abiertos, cerrados y sin evidencia, tareas excluidas y empleados sin vinculación. Versionar el conjunto completo después de validarlo.
+2. **Comprobar la operación de Planner.** Inspeccionar tablas, asociaciones y cierres existentes antes de aplicar cambios. El historial del 17 de noviembre contiene una asociación noviembre/octubre incompatible y registros distintos sobre la disponibilidad de tablas; su estado actual no fue consultado. Verificar el Programador de tareas, su entorno Graph/PHP y el primer cierre real. Usar los procedimientos CLI existentes según el estado comprobado.
+3. **Validar jornadas con datos reales.** Revisar control de firmas, confirmaciones, PDF individual, ciclos 16–15 y cruce BioTime. Completar el flujo de correcciones de Gestión Humana y la resolución persistente de inconsistencias.
+4. **Cerrar validaciones funcionales pendientes.** Reporte de desempeño con datos, carga/contabilización de nómina y soportes de tickets con el proyecto preoperacional desplegado.
+5. **Alinear instalación y documentación.** El `composer.lock` actual exige PHP 8.2 de 64 bits por PhpSpreadsheet/ZipStream, frente a PHP 7.4 todavía indicado en README. Verificar extensiones y variables de entorno descritas en `STRUCTURE.md`, y actualizar README en una entrega posterior.
+
+## Validación de esta actualización documental
+
+- Se revisaron rutas, dependencias, módulos nuevos y diferencias locales de Git.
+- La revisión inicial actualizó solo `PLAN.md` y `STRUCTURE.md`. La implementación posterior de No liquidada modifica únicamente el flujo contable descrito arriba y conserva los cambios funcionales preexistentes de otros módulos.
+- No se ejecutan migraciones, cierres, tareas programadas ni pruebas que escriban en servicios o bases operativas. La comprobación de esta entrega se limita al contenido, referencias locales y formato de los documentos.
+
+## Registro histórico de implementaciones
+
+Las secciones siguientes conservan los reportes anteriores. Sus afirmaciones de pruebas, consultas y despliegue corresponden a la fecha y al entorno de cada entrega; no constituyen una verificación operativa al 2026-11-30.
+
 ## Consulta gerencial permisos por mes
 
 Estado: implementado.

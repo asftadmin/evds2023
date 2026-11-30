@@ -162,6 +162,7 @@ try {
         'listarLiquidacion' => 'liquidacion',
         'listarSegmentos' => 'liquidacion',
         'clasificarJornada' => 'liquidacion',
+        'marcarNoLiquidada' => 'liquidacion',
         'obtenerParametrizacion' => 'liquidacion',
         'contextoInconsistencias' => 'inconsistencias',
         'listarInconsistencias' => 'inconsistencias',
@@ -486,6 +487,24 @@ try {
                 ];
             }
             jc_responder(['success' => true, 'data' => $data]);
+            break;
+
+        case 'marcarNoLiquidada':
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                jc_responder(['success' => false, 'message' => 'Utilice POST para cambiar el estado.'], 405);
+            }
+            jc_validar_csrf();
+            $jornada_id = filter_var(jc_entrada('jornada_id'), FILTER_VALIDATE_INT);
+            if (!$jornada_id || $jornada_id <= 0) {
+                throw new InvalidArgumentException('La jornada no es válida.');
+            }
+            $resultado = $contable->marcar_no_liquidada(
+                $jornada_id, jc_entrada('motivo'), $contexto['user_id']
+            );
+            jc_responder([
+                'success' => true, 'data' => $resultado,
+                'message' => 'La jornada quedó como no liquidada y se excluyó del reporte contable. En lotes en borrador, pulse Validar de nuevo.'
+            ]);
             break;
 
         case 'clasificarJornada':

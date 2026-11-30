@@ -32,7 +32,7 @@ function lcGuardarEstado(tipo, datos) {
 }
 
 function lcPeriodoInicial() {
-    return { inicio: moment().subtract(1, 'month').startOf('month'), fin: moment() };
+    return JornadasPeriodo.predeterminado();
 }
 
 function lcActualizarControles() {
@@ -52,6 +52,11 @@ function lcPuedeClasificar(fila) {
     return ['APROBADO', 'PENDIENTE_LIQUIDACION', 'LIQUIDADO'].includes(fila.estado_codigo);
 }
 
+function lcEstadoClasificacion(fila) {
+    return fila.estado_codigo === 'NO_LIQUIDADA' ? 'NO_APLICA'
+        : (fila.clasificacion_completa ? 'CLASIFICADA' : 'PENDIENTE');
+}
+
 function lcActualizarSeleccion() {
     const ids = new Set(lcFilasFiltradas().map(function (fila) { return Number(fila.jornada_id); }));
     lcSeleccionadas.forEach(function (id) {
@@ -60,7 +65,11 @@ function lcActualizarSeleccion() {
         }
     });
     $('#tabla-liquidacion .lc-seleccionar').each(function () {
-        $(this).prop('checked', lcSeleccionadas.has(Number($(this).data('id'))));
+        $(this).prop('checked', lcSeleccionadas.has(Number($(this).data('id'))))
+            // Detener el clic antes del manejador de Responsive en tbody.
+            .off('click.liquidacion').on('click.liquidacion', function (evento) {
+                evento.stopPropagation();
+            });
     });
     $('#seleccionar-liquidacion')
         .prop('checked', ids.size > 0 && lcSeleccionadas.size === ids.size)
@@ -93,34 +102,42 @@ function lcRango() {
 
 function inicializarLiquidacion() {
     const guardado = lcLeerEstado('filtros');
-    const periodo = lcPeriodoInicial();
+    let periodo = lcPeriodoInicial();
     if (guardado && moment(guardado.fecha_desde, 'YYYY-MM-DD', true).isValid()
         && moment(guardado.fecha_hasta, 'YYYY-MM-DD', true).isValid()
         && guardado.fecha_desde <= guardado.fecha_hasta) {
-        periodo.inicio = moment(guardado.fecha_desde);
-        periodo.fin = moment(guardado.fecha_hasta);
+        const cicloGuardado = JornadasPeriodo.obtener(guardado.fecha_desde);
+        // Solo restaurar ciclos completos; descartar rangos libres guardados
+        // por la versión anterior sin perder trabajador ni estados.
+        if (cicloGuardado.inicio.format('YYYY-MM-DD') === guardado.fecha_desde
+            && cicloGuardado.fin.format('YYYY-MM-DD') === guardado.fecha_hasta) {
+            periodo = cicloGuardado;
+        }
         if (guardado.empleado_id && /^\d+$/.test(String(guardado.empleado_id))) {
             $('#empleado_id').append(new Option(
                 guardado.empleado_nombre || ('Trabajador #' + guardado.empleado_id),
                 guardado.empleado_id, true, true
             ));
         }
-        if (['', 'PENDIENTE', 'CLASIFICADA'].includes(guardado.estado)) {
+        if (['', 'PENDIENTE', 'CLASIFICADA', 'NO_APLICA'].includes(guardado.estado)) {
             $('#estado_liquidacion').val(guardado.estado);
         }
         $('#estado_jornada').val(guardado.estado_jornada || '');
     }
-    $('#filtro_fechas').daterangepicker({
-        startDate: periodo.inicio,
-        endDate: periodo.fin,
-        maxDate: moment(),
+    JornadasPeriodo.inicializar('#filtro_fechas', {
+        showDropdowns: true,
         locale: {
             format: 'YYYY-MM-DD',
             separator: ' - ',
             applyLabel: 'Aplicar',
-            cancelLabel: 'Cancelar'
+            cancelLabel: 'Cancelar',
+            customRangeLabel: 'Otro período',
+            daysOfWeek: ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa'],
+            monthNames: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+                'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
         }
     });
+    JornadasPeriodo.seleccionar('#filtro_fechas', periodo.inicio);
     $('.select2').select2({
         theme: 'bootstrap4',
         placeholder: 'Todos los trabajadores',
@@ -213,7 +230,7 @@ function cargarLiquidacion() {
             dataSrc: function (respuesta) {
                 return (respuesta.data || []).filter(function (fila) {
                     return (!lcFiltrosAplicados.estado_jornada || lcFiltrosAplicados.estado_jornada === fila.estado_codigo)
-                        && (!lcFiltrosAplicados.estado || lcFiltrosAplicados.estado === (fila.clasificacion_completa ? 'CLASIFICADA' : 'PENDIENTE'));
+                        && (!lcFiltrosAplicados.estado || lcFiltrosAplicados.estado === lcEstadoClasificacion(fila));
                 });
             },
             error: function (xhr) {
@@ -250,7 +267,10 @@ function cargarLiquidacion() {
             {
                 data: 'resumen_conceptos',
                 className: 'resumen-conceptos',
-                render: function (conceptos) {
+                render: function (conceptos, type, fila) {
+                    if (fila.estado_codigo === 'NO_LIQUIDADA') {
+                        return '<span class="text-muted">No aplica</span>';
+                    }
                     if (!Array.isArray(conceptos) || !conceptos.length) {
                         return '<span class="text-muted">Sin clasificar</span>';
                     }
@@ -265,7 +285,10 @@ function cargarLiquidacion() {
             },
             {
                 data: 'clasificacion_completa',
-                render: function (completa) {
+                render: function (completa, type, fila) {
+                    if (fila.estado_codigo === 'NO_LIQUIDADA') {
+                        return '<span class="badge badge-secondary">No aplica</span>';
+                    }
                     return completa
                         ? '<span class="badge badge-success">Clasificada</span>'
                         : '<span class="badge badge-warning">Pendiente</span>';
@@ -284,6 +307,7 @@ function cargarLiquidacion() {
                         APROBADO: 'badge-success',
                         PENDIENTE_LIQUIDACION: 'badge-info',
                         LIQUIDADO: 'badge-success',
+                        NO_LIQUIDADA: 'badge-secondary',
                         RECHAZADO: 'badge-danger',
                         PENDIENTE_CORRECCION: 'badge-info',
                         CORREGIDO: 'badge-primary',
@@ -303,12 +327,21 @@ function cargarLiquidacion() {
                         return '<span class="text-muted">Sin acciones</span>';
                     }
                     const id = Number(fila.jornada_id);
+                    const excluir = fila.estado_codigo === 'PENDIENTE_LIQUIDACION'
+                        ? '<div class="btn-group ml-2">'
+                            + '<button type="button" class="btn btn-secondary btn-sm dropdown-toggle" '
+                            + 'data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Acciones</button>'
+                            + '<div class="dropdown-menu dropdown-menu-right">'
+                            + '<button type="button" class="dropdown-item btn-no-liquidada" data-id="' + id + '">'
+                            + 'Marcar como no liquidada</button></div></div>'
+                        : '';
                     return '<div class="d-flex align-items-center">' +
                         '<button class="btn btn-info btn-sm btn-segmentos mr-2" data-id="' +
                         id + '" title="Ver segmentos"><i class="fas fa-eye"></i></button>' +
                         '<button class="btn btn-success btn-sm btn-clasificar" data-id="' +
                         id + '" data-recalcular="' + (fila.segmentos > 0 ? '1' : '0') +
                         '" title="Clasificar"><i class="fas fa-calculator"></i></button>' +
+                        excluir +
                         '</div>';
                 }
             }
@@ -475,6 +508,52 @@ function liquidarFilas(filas, individual, recalcular) {
     });
 }
 
+async function marcarNoLiquidada(jornadaId) {
+    if (lcEnCurso || !lcAutorizado) {
+        return;
+    }
+    lcEnCurso = true;
+    lcActualizarControles();
+    try {
+        const confirmacion = await Swal.fire({
+            icon: 'warning',
+            title: 'Marcar jornada como no liquidada',
+            text: 'La jornada se conservará y quedará excluida de los pendientes y totales del reporte contable.',
+            input: 'textarea',
+            inputLabel: 'Motivo',
+            inputAttributes: { maxlength: '1000' },
+            inputValidator: function (valor) {
+                return !valor || !valor.trim() ? 'Indique el motivo.' : undefined;
+            },
+            showCancelButton: true,
+            confirmButtonText: 'Marcar como no liquidada',
+            cancelButtonText: 'Cancelar'
+        });
+        if (!confirmacion.isConfirmed) {
+            return;
+        }
+        const respuesta = await $.ajax({
+            url: '../../controller/jornada_contable.php?op=marcarNoLiquidada',
+            type: 'POST',
+            dataType: 'json',
+            data: { csrf_token: $('#csrf_token').val(), jornada_id: jornadaId, motivo: confirmacion.value.trim() }
+        });
+        if (respuesta.success === false) {
+            throw { responseJSON: respuesta };
+        }
+        lcSeleccionadas.delete(jornadaId);
+        if (tablaLiquidacion) {
+            tablaLiquidacion.ajax.reload(null, false);
+        }
+        await Swal.fire('Estado actualizado', respuesta.message, 'success');
+    } catch (xhr) {
+        await Swal.fire('No se pudo cambiar el estado', lcError(xhr, 'Consulte nuevamente e intente otra vez.'), 'error');
+    } finally {
+        lcEnCurso = false;
+        lcActualizarControles();
+    }
+}
+
 function restablecerLiquidacion() {
     if (lcEnCurso || !lcAutorizado) {
         return;
@@ -491,10 +570,7 @@ function restablecerLiquidacion() {
         tablaLiquidacion.search('').columns().search('');
         tablaLiquidacion.order([[2, 'desc']]).page.len(10).page('first');
     }
-    const periodo = lcPeriodoInicial();
-    const selector = $('#filtro_fechas').data('daterangepicker');
-    selector.setStartDate(periodo.inicio);
-    selector.setEndDate(periodo.fin);
+    JornadasPeriodo.seleccionar('#filtro_fechas');
     $('#empleado_id').val('').trigger('change.select2');
     $('#estado_liquidacion').val('');
     $('#estado_jornada').val('');
@@ -633,4 +709,8 @@ $(document).on('click', '.btn-clasificar', function () {
         Number($(this).data('id')),
         String($(this).data('recalcular')) === '1'
     );
+});
+
+$(document).on('click', '.btn-no-liquidada', function () {
+    marcarNoLiquidada(Number($(this).data('id')));
 });

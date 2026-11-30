@@ -69,7 +69,8 @@ if (empty($_SESSION["csrf_jornadas"])) {
                         <div class="row">
                             <div class="col-md-3">
                                 <label for="filtro_fechas">Periodo</label>
-                                <input type="text" class="form-control" id="filtro_fechas">
+                                <input type="text" class="form-control" id="filtro_fechas" readonly
+                                    aria-label="Período de liquidación del día 16 al 15">
                             </div>
                             <div class="col-md-4">
                                 <label for="empleado_id">Trabajador</label>
@@ -83,6 +84,7 @@ if (empty($_SESSION["csrf_jornadas"])) {
                                     <option value="">Todos los estados</option>
                                     <option value="PENDIENTE">Pendiente</option>
                                     <option value="CLASIFICADA">Clasificada</option>
+                                    <option value="NO_APLICA">No aplica</option>
                                 </select>
                             </div>
                             <div class="col-md-3">
@@ -94,6 +96,7 @@ if (empty($_SESSION["csrf_jornadas"])) {
                                     <option value="APROBADO">Aprobado</option>
                                     <option value="PENDIENTE_LIQUIDACION">Pendiente de liquidación</option>
                                     <option value="LIQUIDADO">Liquidada</option>
+                                    <option value="NO_LIQUIDADA">No liquidada</option>
                                     <option value="RECHAZADO">Rechazado</option>
                                     <option value="PENDIENTE_CORRECCION">Pendiente de corrección</option>
                                     <option value="CORREGIDO">Corregido</option>
@@ -161,6 +164,7 @@ if (empty($_SESSION["csrf_jornadas"])) {
     <?php require_once("../MainFooter/footer.php"); ?>
 </div>
 <?php require_once("../MainJS/JS.php"); ?>
+<script src="periodo_jornadas.js"></script>
 <script src="liquidacion.js"></script>
 </body>
 </html>
