@@ -1,11 +1,13 @@
 <?php
 
-/** Valoración del reporte; conserva las cantidades y la clasificación de jornadas. */
+/**
+ * Valoración del reporte; conserva las cantidades y la clasificación de jornadas.
+ */
 class JornadaValorHoras
 {
     const DIAS_MES = 30;
-    const HORAS_DIA = 7.3333;
-    const FACTORES = ['hed' => 1.25, 'hen' => 1.75, 'hedf' => 2.0, 'henf' => 2.5];
+    const HORAS_DIA = 7;
+    const FACTORES = ['rn' => 0.35, 'hed' => 1.25, 'hen' => 1.75, 'hedf' => 2.0, 'henf' => 2.5];
 
     public function consultar_salario($cedula)
     {
@@ -44,7 +46,6 @@ class JornadaValorHoras
             $fila['ibc'] = $salarios[$cedula];
             $hora = $fila['ibc'] === null ? null : $fila['ibc'] / self::DIAS_MES / self::HORAS_DIA;
             $fila['valor_hora'] = $hora === null ? null : round($hora, 2);
-            $fila['valor_rn'] = null;
             $fila['total'] = $hora === null ? null : 0;
             foreach (self::FACTORES as $codigo => $factor) {
                 $valor = $hora === null ? null : round((float) $fila[$codigo] * $hora * $factor, 2);

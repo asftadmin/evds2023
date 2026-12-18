@@ -15,4 +15,5 @@ build/
 .vscode/
 .idea/
 .DS_Store
+test/
 Thumbs.db
