@@ -597,10 +597,10 @@ class JornadaReportePDF extends TCPDF
             $fin = !empty($jornada['jornada_fin']) ? new DateTimeImmutable($jornada['jornada_fin']) : null;
 
             $borrador = !empty($this->datosEncabezado['borrador']);
-            $redondear = !empty($this->datosEncabezado['redondear_exportacion']);
+            $ajustar = !empty($this->datosEncabezado['ajustar_exportacion']);
             $totales = $borrador
                 ? ['ORD' => (int) $jornada['jornada_minutos_ordinarios']]
-                : je_totales_jornada($jornada, $redondear);
+                : je_totales_jornada($jornada, $ajustar);
 
             $dias = [
                 1 => 'L',
@@ -620,27 +620,28 @@ class JornadaReportePDF extends TCPDF
             // Esta columna presenta el neto laborado, no solo el concepto liquidado ORD.
             $valores[4] = je_horas(je_minutos_netos_jornada($jornada));
 
-            $valores[5] = isset($totales['RN'])
+            // Omite visualmente los conceptos de cero minutos en el detalle diario.
+            $valores[5] = ($totales['RN'] ?? 0) > 0
                 ? je_horas($totales['RN'])
                 : '';
 
-            $valores[6] = isset($totales['HED'])
+            $valores[6] = ($totales['HED'] ?? 0) > 0
                 ? je_horas($totales['HED'])
                 : '';
 
-            $valores[7] = isset($totales['HEN'])
+            $valores[7] = ($totales['HEN'] ?? 0) > 0
                 ? je_horas($totales['HEN'])
                 : '';
 
-            $valores[8] = isset($totales['HEDF'])
+            $valores[8] = ($totales['HEDF'] ?? 0) > 0
                 ? je_horas($totales['HEDF'])
                 : '';
 
-            $valores[9] = isset($totales['HENF'])
+            $valores[9] = ($totales['HENF'] ?? 0) > 0
                 ? je_horas($totales['HENF'])
                 : '';
 
-            $valores[10] = isset($totales['RF'])
+            $valores[10] = ($totales['RF'] ?? 0) > 0
                 ? je_horas($totales['RF'])
                 : '';
 
@@ -771,8 +772,8 @@ class JornadaReportePDF extends TCPDF
             $altoNota,
             !empty($this->datosEncabezado['biotime'])
                 ? 'NOTAS: Fuente BioTime. Tiempo bruto sin descuentos ni liquidación de horas extras.'
-                : (!empty($this->datosEncabezado['redondear_exportacion'])
-                    ? 'NOTAS: Redondeo a 15 min por jornada/concepto. Tiempo neto sin redondear.'
+                : (!empty($this->datosEncabezado['ajustar_exportacion'])
+                    ? 'NOTAS: Fracciones de 01 a 29 min ajustadas a hora completa. Neto sin ajuste.'
                     : 'NOTAS:'),
             'L',
             true,
@@ -900,15 +901,18 @@ function je_horas($minutos)
         . str_pad((string) ($minutos % 60), 2, '0', STR_PAD_LEFT);
 }
 
-/** Redondea una duración al múltiplo de 15 minutos más cercano. */
-function je_redondear_minutos($minutos)
+/** Conserva horas completas y fracciones de 30 a 59 minutos. */
+function je_ajustar_minutos($minutos)
 {
     $minutos = max(0, (int) $minutos);
-    return intdiv($minutos + 7, 15) * 15;
+    $fraccion = $minutos % 60;
+
+    // Solo ajusta las fracciones inferiores a media hora.
+    return $fraccion < 30 ? $minutos - $fraccion : $minutos;
 }
 
-/** Agrupa los segmentos por concepto antes de redondear la jornada. */
-function je_totales_jornada($jornada, $redondear = false)
+/** Agrupa los segmentos por concepto antes de ajustar la jornada. */
+function je_totales_jornada($jornada, $ajustar = false)
 {
     $totales = [];
     foreach ($jornada['segmentos'] ?? [] as $segmento) {
@@ -919,19 +923,19 @@ function je_totales_jornada($jornada, $redondear = false)
         $totales[$codigo] = ($totales[$codigo] ?? 0)
             + (int) $segmento['minutos'];
     }
-    // No se redondean segmentos individuales ni se modifica el snapshot original.
-    if ($redondear) {
-        $totales = array_map('je_redondear_minutos', $totales);
+    // No se ajustan segmentos individuales ni se modifica el snapshot original.
+    if ($ajustar) {
+        $totales = array_map('je_ajustar_minutos', $totales);
     }
     return $totales;
 }
 
-/** Suma los conceptos ya redondeados por jornada; no vuelve a redondear el periodo. */
-function je_totales_periodo_redondeados(array $jornadas)
+/** Suma las jornadas por concepto; nunca aplica un segundo ajuste al periodo. */
+function je_totales_periodo_jornadas(array $jornadas, $ajustar = false)
 {
     $totales = [];
     foreach ($jornadas as $jornada) {
-        foreach (je_totales_jornada($jornada, true) as $codigo => $minutos) {
+        foreach (je_totales_jornada($jornada, $ajustar) as $codigo => $minutos) {
             $totales[$codigo] = ($totales[$codigo] ?? 0) + $minutos;
         }
     }
@@ -1028,8 +1032,8 @@ function je_pdf_empleado(
         if ($esUltima) {
             $y = $pdf->dibujarTotalesNotas(
                 $y,
-                !empty($snapshot['redondear_exportacion'])
-                    ? je_totales_periodo_redondeados($jornadas)
+                !empty($snapshot['ajustar_exportacion'])
+                    ? je_totales_periodo_jornadas($jornadas, true)
                     : ($snapshot['totales'] ?? [])
             );
         }

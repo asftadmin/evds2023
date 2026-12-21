@@ -71,9 +71,9 @@ function je_validar_acceso()
 
 function je_pdf($snapshots, $lote, $nombre)
 {
-    // Solo la exportación contable aplica el redondeo; no modifica los snapshots guardados.
+    // Solo la exportación contable aplica el ajuste; no modifica los snapshots guardados.
     foreach ($snapshots as &$snapshot) {
-        $snapshot['redondear_exportacion'] = empty($snapshot['borrador']) && empty($snapshot['biotime']);
+        $snapshot['ajustar_exportacion'] = empty($snapshot['borrador']) && empty($snapshot['biotime']);
     }
     unset($snapshot);
     $pdf = je_crear_pdf($snapshots, $lote);
@@ -126,9 +126,11 @@ function je_excel($snapshots, $lote)
     $totales = [];
     $novedades = [];
     foreach ($snapshots as $snapshot) {
-        // El control y la hoja Totales usan exactamente las mismas sumas redondeadas.
-        $totalesRedondeados = je_totales_periodo_redondeados($snapshot['jornadas']);
-        $total = array_sum($totalesRedondeados);
+        // El control y la hoja Totales usan exactamente las mismas sumas ajustadas.
+        $totalesAjustados = je_totales_periodo_jornadas($snapshot['jornadas'], true);
+        $totalesReales = je_totales_periodo_jornadas($snapshot['jornadas']);
+        $total = array_sum($totalesAjustados);
+        $totalReal = array_sum($totalesReales);
         $control[] = [
             $lote['jlot_nombre'],
             'v' . (int) ($lote['jlot_version'] ?? 1),
@@ -144,13 +146,14 @@ function je_excel($snapshots, $lote)
             $snapshot['estado'],
             count($snapshot['jornadas']),
             je_horas($total),
-            je_horas(array_sum(array_map('intval', $snapshot['totales'])))
+            je_horas($totalReal),
+            je_horas($totalReal - $total)
         ];
         foreach ($snapshot['jornadas'] as $jornada) {
             // Una fila por jornada y concepto, incluso si existen varios segmentos.
             $reales = je_totales_jornada($jornada);
-            $redondeados = je_totales_jornada($jornada, true);
-            foreach ($redondeados as $codigo => $minutos) {
+            $ajustados = je_totales_jornada($jornada, true);
+            foreach ($ajustados as $codigo => $minutos) {
                 $porJornada[] = [
                     $snapshot['empleado'],
                     $snapshot['documento'],
@@ -159,7 +162,8 @@ function je_excel($snapshots, $lote)
                     $jornada['jornada_fin'],
                     $codigo,
                     je_horas($reales[$codigo]),
-                    je_horas($minutos)
+                    je_horas($minutos),
+                    je_horas($reales[$codigo] - $minutos)
                 ];
             }
 
@@ -194,7 +198,7 @@ function je_excel($snapshots, $lote)
                 $jornada['jornada_origen']
             ];
         }
-        foreach ($totalesRedondeados as $codigo => $minutos) {
+        foreach ($totalesAjustados as $codigo => $minutos) {
             $totales[] = [
                 $snapshot['empleado'],
                 $snapshot['documento'],
@@ -202,7 +206,8 @@ function je_excel($snapshots, $lote)
                 $snapshot['hasta'],
                 $codigo,
                 je_horas($minutos),
-                je_horas($snapshot['totales'][$codigo] ?? 0)
+                je_horas($totalesReales[$codigo]),
+                je_horas($totalesReales[$codigo] - $minutos)
             ];
         }
     }
@@ -232,7 +237,7 @@ function je_excel($snapshots, $lote)
         'Control',
         ['Lote', 'Versión lote', 'Tipo', 'Lote reemplazado', 'Estado lote',
             'Corte', 'Empleado', 'Documento', 'Cargo', 'Desde', 'Hasta',
-            'Estado empleado', 'Jornadas', 'Horas reportables redondeadas', 'Horas reportables reales'],
+            'Estado empleado', 'Jornadas', 'Horas reportables ajustadas', 'Horas reportables reales', 'Diferencia pendiente de conciliación'],
         $control,
         $anulado
     );
@@ -247,13 +252,13 @@ function je_excel($snapshots, $lote)
     $xml .= je_hoja_xml(
         'Jornada por concepto',
         ['Empleado', 'Documento', 'Jornada', 'Entrada', 'Salida', 'Concepto',
-            'Horas reales', 'Horas redondeadas'],
+            'Horas reales', 'Horas ajustadas', 'Diferencia pendiente de conciliación'],
         $porJornada,
         $anulado
     );
     $xml .= je_hoja_xml(
         'Totales',
-        ['Empleado', 'Documento', 'Desde', 'Hasta', 'Concepto', 'Total horas redondeadas', 'Total horas reales'],
+        ['Empleado', 'Documento', 'Desde', 'Hasta', 'Concepto', 'Total horas ajustadas', 'Total horas reales', 'Diferencia pendiente de conciliación'],
         $totales,
         $anulado
     );
