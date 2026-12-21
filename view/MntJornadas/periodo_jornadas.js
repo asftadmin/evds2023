@@ -23,24 +23,32 @@ window.JornadasPeriodo = (function () {
         return periodo;
     }
 
-    function inicializar(selector, opciones) {
-        const actual = obtener();
-        const anterior = obtener(actual.inicio.clone().subtract(1, 'month'));
-        const anteriorDos = obtener(actual.inicio.clone().subtract(2, 'months'));
-        const rangos = {
-            'Periodo actual (16 al 15)': [actual.inicio, actual.fin],
-            'Periodo anterior': [anterior.inicio, anterior.fin],
-            'Hace dos periodos': [anteriorDos.inicio, anteriorDos.fin]
-        };
-        $(selector).daterangepicker(Object.assign({}, opciones, {
-            startDate: anterior.inicio,
-            endDate: anterior.fin,
-            ranges: rangos
-        }), function (inicio) {
-            // Normaliza antes de que las vistas consulten el rango con el evento apply.
+function inicializar(selector, opciones = {}) {
+    const actual = obtener();
+    const anterior = obtener(actual.inicio.clone().subtract(1, 'month'));
+    const anteriorDos = obtener(actual.inicio.clone().subtract(2, 'months'));
+
+    const rangos = {
+        'Periodo actual (16 al 15)': [actual.inicio, actual.fin],
+        'Periodo anterior': [anterior.inicio, anterior.fin],
+        'Hace dos periodos': [anteriorDos.inicio, anteriorDos.fin]
+    };
+
+    // Identifica si la vista permite seleccionar rangos personalizados.
+    const permitirRangoPersonalizado = opciones.permitirRangoPersonalizado === true;
+
+    $(selector).daterangepicker(Object.assign({}, opciones, {
+        startDate: anterior.inicio,
+        endDate: anterior.fin,
+        ranges: rangos
+    }), function (inicio) {
+
+        // Normaliza el periodo únicamente cuando no se permiten rangos personalizados.
+        if (!permitirRangoPersonalizado) {
             seleccionar(selector, inicio);
-        });
-    }
+        }
+    });
+}
 
     return { obtener: obtener, predeterminado: predeterminado, seleccionar: seleccionar, inicializar: inicializar };
 }());

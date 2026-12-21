@@ -597,9 +597,10 @@ class JornadaReportePDF extends TCPDF
             $fin = !empty($jornada['jornada_fin']) ? new DateTimeImmutable($jornada['jornada_fin']) : null;
 
             $borrador = !empty($this->datosEncabezado['borrador']);
+            $redondear = !empty($this->datosEncabezado['redondear_exportacion']);
             $totales = $borrador
                 ? ['ORD' => (int) $jornada['jornada_minutos_ordinarios']]
-                : je_totales_jornada($jornada);
+                : je_totales_jornada($jornada, $redondear);
 
             $dias = [
                 1 => 'L',
@@ -768,7 +769,11 @@ class JornadaReportePDF extends TCPDF
             $y,
             $anchoNotas,
             $altoNota,
-            !empty($this->datosEncabezado['biotime']) ? 'NOTAS: Fuente BioTime. Tiempo bruto sin descuentos ni liquidación de horas extras.' : 'NOTAS:',
+            !empty($this->datosEncabezado['biotime'])
+                ? 'NOTAS: Fuente BioTime. Tiempo bruto sin descuentos ni liquidación de horas extras.'
+                : (!empty($this->datosEncabezado['redondear_exportacion'])
+                    ? 'NOTAS: Redondeo a 15 min por jornada/concepto. Tiempo neto sin redondear.'
+                    : 'NOTAS:'),
             'L',
             true,
             3.6
@@ -895,7 +900,15 @@ function je_horas($minutos)
         . str_pad((string) ($minutos % 60), 2, '0', STR_PAD_LEFT);
 }
 
-function je_totales_jornada($jornada)
+/** Redondea una duración al múltiplo de 15 minutos más cercano. */
+function je_redondear_minutos($minutos)
+{
+    $minutos = max(0, (int) $minutos);
+    return intdiv($minutos + 7, 15) * 15;
+}
+
+/** Agrupa los segmentos por concepto antes de redondear la jornada. */
+function je_totales_jornada($jornada, $redondear = false)
 {
     $totales = [];
     foreach ($jornada['segmentos'] ?? [] as $segmento) {
@@ -906,6 +919,23 @@ function je_totales_jornada($jornada)
         $totales[$codigo] = ($totales[$codigo] ?? 0)
             + (int) $segmento['minutos'];
     }
+    // No se redondean segmentos individuales ni se modifica el snapshot original.
+    if ($redondear) {
+        $totales = array_map('je_redondear_minutos', $totales);
+    }
+    return $totales;
+}
+
+/** Suma los conceptos ya redondeados por jornada; no vuelve a redondear el periodo. */
+function je_totales_periodo_redondeados(array $jornadas)
+{
+    $totales = [];
+    foreach ($jornadas as $jornada) {
+        foreach (je_totales_jornada($jornada, true) as $codigo => $minutos) {
+            $totales[$codigo] = ($totales[$codigo] ?? 0) + $minutos;
+        }
+    }
+    ksort($totales);
     return $totales;
 }
 
@@ -998,7 +1028,9 @@ function je_pdf_empleado(
         if ($esUltima) {
             $y = $pdf->dibujarTotalesNotas(
                 $y,
-                $snapshot['totales'] ?? []
+                !empty($snapshot['redondear_exportacion'])
+                    ? je_totales_periodo_redondeados($jornadas)
+                    : ($snapshot['totales'] ?? [])
             );
         }
 

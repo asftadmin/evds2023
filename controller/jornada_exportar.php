@@ -71,6 +71,11 @@ function je_validar_acceso()
 
 function je_pdf($snapshots, $lote, $nombre)
 {
+    // Solo la exportación contable aplica el redondeo; no modifica los snapshots guardados.
+    foreach ($snapshots as &$snapshot) {
+        $snapshot['redondear_exportacion'] = empty($snapshot['borrador']) && empty($snapshot['biotime']);
+    }
+    unset($snapshot);
     $pdf = je_crear_pdf($snapshots, $lote);
     if (ob_get_length()) ob_clean();
     $pdf->Output($nombre . '.pdf', 'I');
@@ -117,10 +122,13 @@ function je_excel($snapshots, $lote)
     $anulado = ($lote['jlot_estado'] ?? '') === 'ANULADO';
     $control = [];
     $detalle = [];
+    $porJornada = [];
     $totales = [];
     $novedades = [];
     foreach ($snapshots as $snapshot) {
-        $total = array_sum(array_map('intval', $snapshot['totales']));
+        // El control y la hoja Totales usan exactamente las mismas sumas redondeadas.
+        $totalesRedondeados = je_totales_periodo_redondeados($snapshot['jornadas']);
+        $total = array_sum($totalesRedondeados);
         $control[] = [
             $lote['jlot_nombre'],
             'v' . (int) ($lote['jlot_version'] ?? 1),
@@ -135,9 +143,27 @@ function je_excel($snapshots, $lote)
             $snapshot['hasta'],
             $snapshot['estado'],
             count($snapshot['jornadas']),
-            je_horas($total)
+            je_horas($total),
+            je_horas(array_sum(array_map('intval', $snapshot['totales'])))
         ];
         foreach ($snapshot['jornadas'] as $jornada) {
+            // Una fila por jornada y concepto, incluso si existen varios segmentos.
+            $reales = je_totales_jornada($jornada);
+            $redondeados = je_totales_jornada($jornada, true);
+            foreach ($redondeados as $codigo => $minutos) {
+                $porJornada[] = [
+                    $snapshot['empleado'],
+                    $snapshot['documento'],
+                    $jornada['jornada_id'],
+                    $jornada['jornada_inicio'],
+                    $jornada['jornada_fin'],
+                    $codigo,
+                    je_horas($reales[$codigo]),
+                    je_horas($minutos)
+                ];
+            }
+
+            // El detalle original conserva los intervalos y minutos reales para auditoría.
             foreach ($jornada['segmentos'] as $segmento) {
                 if ($segmento['codigo'] === 'NO_LIQ') {
                     continue;
@@ -168,14 +194,15 @@ function je_excel($snapshots, $lote)
                 $jornada['jornada_origen']
             ];
         }
-        foreach ($snapshot['totales'] as $codigo => $minutos) {
+        foreach ($totalesRedondeados as $codigo => $minutos) {
             $totales[] = [
                 $snapshot['empleado'],
                 $snapshot['documento'],
                 $snapshot['desde'],
                 $snapshot['hasta'],
                 $codigo,
-                je_horas($minutos)
+                je_horas($minutos),
+                je_horas($snapshot['totales'][$codigo] ?? 0)
             ];
         }
     }
@@ -205,7 +232,7 @@ function je_excel($snapshots, $lote)
         'Control',
         ['Lote', 'Versión lote', 'Tipo', 'Lote reemplazado', 'Estado lote',
             'Corte', 'Empleado', 'Documento', 'Cargo', 'Desde', 'Hasta',
-            'Estado empleado', 'Jornadas', 'Horas reportables'],
+            'Estado empleado', 'Jornadas', 'Horas reportables redondeadas', 'Horas reportables reales'],
         $control,
         $anulado
     );
@@ -213,13 +240,20 @@ function je_excel($snapshots, $lote)
         'Detalle',
         ['Empleado', 'Documento', 'Jornada', 'Entrada', 'Salida', 'Concepto',
             'Nombre concepto', 'Código contable', 'Inicio segmento',
-            'Fin segmento', 'Horas', 'Aprobó'],
+            'Fin segmento', 'Horas reales', 'Aprobó'],
         $detalle,
         $anulado
     );
     $xml .= je_hoja_xml(
+        'Jornada por concepto',
+        ['Empleado', 'Documento', 'Jornada', 'Entrada', 'Salida', 'Concepto',
+            'Horas reales', 'Horas redondeadas'],
+        $porJornada,
+        $anulado
+    );
+    $xml .= je_hoja_xml(
         'Totales',
-        ['Empleado', 'Documento', 'Desde', 'Hasta', 'Concepto', 'Total horas'],
+        ['Empleado', 'Documento', 'Desde', 'Hasta', 'Concepto', 'Total horas redondeadas', 'Total horas reales'],
         $totales,
         $anulado
     );

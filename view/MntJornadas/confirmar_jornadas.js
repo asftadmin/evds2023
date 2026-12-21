@@ -40,6 +40,7 @@ function obtenerRangoConfirmacion() {
  */
 function inicializarRangoConfirmacion() {
     JornadasPeriodo.inicializar('#filtro_fechas_confirmacion', {
+        permitirRangoPersonalizado: true,
         autoUpdateInput: true,
         locale: {
             format: 'DD/MM/YYYY',
@@ -50,31 +51,24 @@ function inicializarRangoConfirmacion() {
             toLabel: 'Hasta',
             customRangeLabel: 'Personalizado',
             weekLabel: 'S',
-            daysOfWeek: [
-                'Do',
-                'Lu',
-                'Ma',
-                'Mi',
-                'Ju',
-                'Vi',
-                'Sá'
-            ],
+            daysOfWeek: ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá'],
             monthNames: [
-                'Enero',
-                'Febrero',
-                'Marzo',
-                'Abril',
-                'Mayo',
-                'Junio',
-                'Julio',
-                'Agosto',
-                'Septiembre',
-                'Octubre',
-                'Noviembre',
-                'Diciembre'
+                'Enero', 'Febrero', 'Marzo', 'Abril',
+                'Mayo', 'Junio', 'Julio', 'Agosto',
+                'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
             ],
             firstDay: 1
         }
+    });
+
+    // Actualiza el input e invalida la consulta anterior.
+    $('#filtro_fechas_confirmacion').on('apply.daterangepicker', function (ev, picker) {
+        $(this).val(
+            picker.startDate.format('DD/MM/YYYY') + ' - ' +
+            picker.endDate.format('DD/MM/YYYY')
+        );
+
+        limpiarConsultaConfirmacion();
     });
 }
 
@@ -736,12 +730,15 @@ $('#btn-consultar-jornadas').on(
 /**
  * Invalida visualmente una consulta anterior al cambiar el periodo.
  */
-$('#filtro_fechas_confirmacion').on(
-    'apply.daterangepicker',
-    function () {
-        limpiarConsultaConfirmacion();
-    }
-);
+// Actualiza el input con el rango seleccionado e invalida la consulta anterior.
+$('#filtro_fechas_confirmacion').on('apply.daterangepicker', function (ev, picker) {
+    $(this).val(
+        picker.startDate.format('DD/MM/YYYY') + ' - ' +
+        picker.endDate.format('DD/MM/YYYY')
+    );
+
+    limpiarConsultaConfirmacion();
+});
 
 /**
  * Abre el modal de revisión y firma.
