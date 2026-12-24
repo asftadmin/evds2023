@@ -106,13 +106,18 @@ function inicializarLiquidacion() {
     if (guardado && moment(guardado.fecha_desde, 'YYYY-MM-DD', true).isValid()
         && moment(guardado.fecha_hasta, 'YYYY-MM-DD', true).isValid()
         && guardado.fecha_desde <= guardado.fecha_hasta) {
-        const cicloGuardado = JornadasPeriodo.obtener(guardado.fecha_desde);
-        // Solo restaurar ciclos completos; descartar rangos libres guardados
-        // por la versión anterior sin perder trabajador ni estados.
-        if (cicloGuardado.inicio.format('YYYY-MM-DD') === guardado.fecha_desde
-            && cicloGuardado.fin.format('YYYY-MM-DD') === guardado.fecha_hasta) {
-            periodo = cicloGuardado;
-        }
+        // Restaura el rango de fechas guardado, incluyendo periodos personalizados.
+        periodo = {
+            inicio: moment(guardado.fecha_desde, 'YYYY-MM-DD'),
+            fin: moment(guardado.fecha_hasta, 'YYYY-MM-DD')
+        };
+        /*         const cicloGuardado = JornadasPeriodo.obtener(guardado.fecha_desde);
+                // Solo restaurar ciclos completos; descartar rangos libres guardados
+                // por la versión anterior sin perder trabajador ni estados.
+                if (cicloGuardado.inicio.format('YYYY-MM-DD') === guardado.fecha_desde
+                    && cicloGuardado.fin.format('YYYY-MM-DD') === guardado.fecha_hasta) {
+                    periodo = cicloGuardado;
+                } */
         if (guardado.empleado_id && /^\d+$/.test(String(guardado.empleado_id))) {
             $('#empleado_id').append(new Option(
                 guardado.empleado_nombre || ('Trabajador #' + guardado.empleado_id),
@@ -125,6 +130,8 @@ function inicializarLiquidacion() {
         $('#estado_jornada').val(guardado.estado_jornada || '');
     }
     JornadasPeriodo.inicializar('#filtro_fechas', {
+        permitirRangoPersonalizado: true,
+        autoUpdateInput: true,
         showDropdowns: true,
         locale: {
             format: 'YYYY-MM-DD',
@@ -137,7 +144,17 @@ function inicializarLiquidacion() {
                 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
         }
     });
-    JornadasPeriodo.seleccionar('#filtro_fechas', periodo.inicio);
+
+    // Restaura las fechas exactas sin ajustarlas al ciclo del 16 al 15.
+    const rango = $('#filtro_fechas').data('daterangepicker');
+
+    rango.setStartDate(periodo.inicio);
+    rango.setEndDate(periodo.fin);
+
+    $('#filtro_fechas').val(
+        rango.startDate.format('YYYY-MM-DD') + ' - ' +
+        rango.endDate.format('YYYY-MM-DD')
+    );
     $('.select2').select2({
         theme: 'bootstrap4',
         placeholder: 'Todos los trabajadores',
@@ -246,7 +263,7 @@ function cargarLiquidacion() {
                 render: function (data, type, fila) {
                     return type === 'display' && lcPuedeClasificar(fila)
                         ? '<input type="checkbox" class="lc-seleccionar" data-id="' + Number(fila.jornada_id)
-                            + '" aria-label="Seleccionar jornada #' + Number(fila.jornada_id) + '">'
+                        + '" aria-label="Seleccionar jornada #' + Number(fila.jornada_id) + '">'
                         : '';
                 }
             },
@@ -329,11 +346,11 @@ function cargarLiquidacion() {
                     const id = Number(fila.jornada_id);
                     const excluir = fila.estado_codigo === 'PENDIENTE_LIQUIDACION'
                         ? '<div class="btn-group ml-2">'
-                            + '<button type="button" class="btn btn-secondary btn-sm dropdown-toggle" '
-                            + 'data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Acciones</button>'
-                            + '<div class="dropdown-menu dropdown-menu-right">'
-                            + '<button type="button" class="dropdown-item btn-no-liquidada" data-id="' + id + '">'
-                            + 'Marcar como no liquidada</button></div></div>'
+                        + '<button type="button" class="btn btn-secondary btn-sm dropdown-toggle" '
+                        + 'data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Acciones</button>'
+                        + '<div class="dropdown-menu dropdown-menu-right">'
+                        + '<button type="button" class="dropdown-item btn-no-liquidada" data-id="' + id + '">'
+                        + 'Marcar como no liquidada</button></div></div>'
                         : '';
                     return '<div class="d-flex align-items-center">' +
                         '<button class="btn btn-info btn-sm btn-segmentos mr-2" data-id="' +
@@ -565,7 +582,7 @@ function restablecerLiquidacion() {
     } catch (e) {
         // Restablecer también funciona si el almacenamiento está bloqueado.
     }
-    if (tablaLiquidacion) {
+    if (tablaLiquidacion) {s
         tablaLiquidacion.state.clear();
         tablaLiquidacion.search('').columns().search('');
         tablaLiquidacion.order([[2, 'desc']]).page.len(10).page('first');
