@@ -10,9 +10,12 @@ class JornadaReporteContable extends Conectar
     {
         $inicio = DateTimeImmutable::createFromFormat('!Y-m-d', $desde);
         $fin = DateTimeImmutable::createFromFormat('!Y-m-d', $hasta);
-        if (!$inicio || !$fin || $inicio->format('Y-m-d') !== $desde
-            || $fin->format('Y-m-d') !== $hasta || $inicio->format('d') !== '16'
-            || $inicio->modify('+1 month')->modify('-1 day')->format('Y-m-d') !== $hasta) {
+        if (!$inicio ||
+                !$fin ||
+                $inicio->format('Y-m-d') !== $desde ||
+                $fin->format('Y-m-d') !== $hasta ||
+                $inicio->format('d') !== '16' ||
+                $inicio->modify('+1 month')->modify('-1 day')->format('Y-m-d') !== $hasta) {
             throw new InvalidArgumentException('Seleccione un periodo completo del 16 al 15.');
         }
         $db = parent::Conexion();
@@ -54,7 +57,9 @@ class JornadaReporteContable extends Conectar
         return $db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /** Prepara periodos sugeridos desde jornadas reales, conservando el corte común. */
+    /**
+     * Prepara periodos sugeridos desde jornadas reales, conservando el corte común.
+     */
     public function crear_lote($nombre, $fecha_corte, $usuario_id)
     {
         $db = parent::Conexion();
@@ -273,9 +278,6 @@ class JornadaReporteContable extends Conectar
             if ($anterior['jlot_estado'] !== 'BORRADOR') {
                 throw new RuntimeException('Un lote cerrado no puede modificarse.');
             }
-            if ($hasta > $anterior['jlot_fecha_corte']) {
-                throw new RuntimeException('La fecha final no puede superar el corte del lote.');
-            }
 
             $stmt = $db->prepare(
                 "SELECT lote.jlot_id, lote.jlot_nombre, lote.jlot_version,
@@ -341,7 +343,9 @@ class JornadaReporteContable extends Conectar
         }
     }
 
-    /** Agrega faltantes a borradores normales y revalida sin cambiar periodos existentes. */
+    /**
+     * Agrega faltantes a borradores normales y revalida sin cambiar periodos existentes.
+     */
     public function refrescar_lote($lote_id, $usuario_id)
     {
         $db = parent::Conexion();
@@ -512,7 +516,9 @@ class JornadaReporteContable extends Conectar
         }
     }
 
-    /** Exporta la copia histórica, incluso anulada, sin reconstruirla desde jornadas actuales. */
+    /**
+     * Exporta la copia histórica, incluso anulada, sin reconstruirla desde jornadas actuales.
+     */
     public function obtener_snapshot_empleado($fila_id)
     {
         $db = parent::Conexion();
@@ -537,7 +543,9 @@ class JornadaReporteContable extends Conectar
         ];
     }
 
-    /** Recupera solo snapshots existentes; un borrador anulado sin cierre no es exportable. */
+    /**
+     * Recupera solo snapshots existentes; un borrador anulado sin cierre no es exportable.
+     */
     public function obtener_snapshots_lote($lote_id)
     {
         $db = parent::Conexion();
@@ -571,7 +579,9 @@ class JornadaReporteContable extends Conectar
         return ['lote' => $lote, 'snapshots' => $snapshots];
     }
 
-    /** Incorpora solo empleados faltantes; nunca actualiza periodos ya definidos en el lote. */
+    /**
+     * Incorpora solo empleados faltantes; nunca actualiza periodos ya definidos en el lote.
+     */
     private function agregar_empleados_sugeridos(PDO $db, $lote_id, $fecha_corte, $usuario_id)
     {
         $stmt = $db->prepare("SELECT DISTINCT empleado_id
@@ -600,15 +610,19 @@ class JornadaReporteContable extends Conectar
         $filas_nuevas = [];
         foreach ($empleados as $empleado_id) {
             $desde = $this->calcular_inicio_sugerido($db, (int) $empleado_id, $fecha_corte);
-            if ($desde === null || $desde > $fecha_corte) continue;
+            if ($desde === null || $desde > $fecha_corte)
+                continue;
             $insertar->execute([$lote_id, (int) $empleado_id, $desde, $fecha_corte, $usuario_id]);
             $fila_id = $insertar->fetchColumn();
-            if ($fila_id !== false) $filas_nuevas[] = (int) $fila_id;
+            if ($fila_id !== false)
+                $filas_nuevas[] = (int) $fila_id;
         }
         return $filas_nuevas;
     }
 
-    /** Primera jornada válida hasta el corte, posterior al último cierre si existe. */
+    /**
+     * Primera jornada válida hasta el corte, posterior al último cierre si existe.
+     */
     private function calcular_inicio_sugerido(PDO $db, $empleado_id, $corte)
     {
         $stmt = $db->prepare(
@@ -980,7 +994,9 @@ class JornadaReporteContable extends Conectar
         return array_merge($snapshot, Jornada::obtener_firmas_pdf($db, $cabecera['empleado_id'], $jornadas));
     }
 
-    /** Completa solo la presentación de lotes antiguos, sin escribir su snapshot histórico. */
+    /**
+     * Completa solo la presentación de lotes antiguos, sin escribir su snapshot histórico.
+     */
     private function completar_firmas_documento(PDO $db, array $snapshot, array $lote)
     {
         if (array_key_exists('firma_empleado', $snapshot) && array_key_exists('firmas_jefes', $snapshot)) {
@@ -988,7 +1004,7 @@ class JornadaReporteContable extends Conectar
             return $snapshot;
         }
         require_once __DIR__ . '/Jornada.php';
-        $firmas = Jornada::obtener_firmas_pdf($db, (int)$snapshot['empleado_id'], $snapshot['jornadas'] ?? [],
+        $firmas = Jornada::obtener_firmas_pdf($db, (int) $snapshot['empleado_id'], $snapshot['jornadas'] ?? [],
             $lote['jlot_fecha_cierre'] ?? null);
         // Conserva la firma del trabajador ya congelada; corrige la atribución antigua
         // del jefe asignado con los aprobadores documentados, sin escribir el snapshot.
