@@ -55,26 +55,34 @@ $(function () {
             { data: 'dia', render: $.fn.dataTable.render.text() },
             { data: 'fecha', render: $.fn.dataTable.render.text() },
             { data: 'hora_entrada', render: $.fn.dataTable.render.text() },
-            { data: 'hora_salida', render: function (dato, tipo, fila) {
-                return escapar(dato) + (fila.fecha_salida !== fila.fecha ? ' <small>(día siguiente)</small>' : '');
-            } },
+            {
+                data: 'hora_salida', render: function (dato, tipo, fila) {
+                    return escapar(dato) + (fila.fecha_salida !== fila.fecha ? ' <small>(día siguiente)</small>' : '');
+                }
+            },
             { data: 'horas_ordinarias', render: $.fn.dataTable.render.text() },
             { data: 'ubicacion', render: $.fn.dataTable.render.text() },
             { data: 'actividad', render: $.fn.dataTable.render.text() },
             { data: 'observaciones', defaultContent: '', render: $.fn.dataTable.render.text() },
-            { data: 'estado_nombre', render: function (dato, tipo, fila) {
-                const colores = { BORRADOR: 'secondary', CONFIRMADO_EMPLEADO: 'info', APROBADO: 'success',
-                    LIQUIDADO: 'success', PENDIENTE_LIQUIDACION: 'info', RECHAZADO: 'danger', ANULADO: 'dark', PENDIENTE_APROBACION: 'warning' };
-                return '<span class="badge badge-' + (colores[fila.estado_codigo] || 'info') + '">' + escapar(dato) + '</span>';
-            } },
-            { data: null, orderable: false, searchable: false, render: function (dato, tipo, fila) {
-                const id = Number(fila.jornada_id);
-                let acciones = editable(fila) ? '<button type="button" class="btn btn-sm btn-info editar-jornada" data-id="' + id + '" title="Editar jornada" aria-label="Editar jornada"><i class="fas fa-edit"></i></button>' : '';
-                if (fila.estado_codigo === 'BORRADOR') {
-                    acciones += ' <button type="button" class="btn btn-sm btn-danger anular-jornada" data-id="' + id + '" title="Anular borrador" aria-label="Anular borrador"><i class="fas fa-trash"></i></button>';
+            {
+                data: 'estado_nombre', render: function (dato, tipo, fila) {
+                    const colores = {
+                        BORRADOR: 'secondary', CONFIRMADO_EMPLEADO: 'info', APROBADO: 'success',
+                        LIQUIDADO: 'success', PENDIENTE_LIQUIDACION: 'info', RECHAZADO: 'danger', ANULADO: 'dark', PENDIENTE_APROBACION: 'warning'
+                    };
+                    return '<span class="badge badge-' + (colores[fila.estado_codigo] || 'info') + '">' + escapar(dato) + '</span>';
                 }
-                return acciones || '<span class="text-muted">Sin acciones</span>';
-            } }
+            },
+            {
+                data: null, orderable: false, searchable: false, render: function (dato, tipo, fila) {
+                    const id = Number(fila.jornada_id);
+                    let acciones = editable(fila) ? '<button type="button" class="btn btn-sm btn-info editar-jornada" data-id="' + id + '" title="Editar jornada" aria-label="Editar jornada"><i class="fas fa-edit"></i></button>' : '';
+                    if (fila.estado_codigo === 'BORRADOR') {
+                        acciones += ' <button type="button" class="btn btn-sm btn-danger anular-jornada" data-id="' + id + '" title="Anular borrador" aria-label="Anular borrador"><i class="fas fa-trash"></i></button>';
+                    }
+                    return acciones || '<span class="text-muted">Sin acciones</span>';
+                }
+            }
         ]
     });
 
@@ -143,7 +151,7 @@ $(function () {
                 (Number(resumen.total_jornadas_rango || 0) === 0
                     ? 'No hay jornadas pendientes de aprobación.'
                     : Number(resumen.total_confirmadas || 0) + ' de ' + Number(resumen.total_jornadas_rango) +
-                        ' jornadas pendientes confirmadas y firmadas por el empleado.'));
+                    ' jornadas pendientes confirmadas y firmadas por el empleado.'));
             mostrarHistorial();
         }).fail(function (xhr) {
             if (numero !== secuenciaConsulta || empleado !== empleadoId) return;
@@ -181,9 +189,11 @@ $(function () {
         actualizarControles();
         try {
             if ($('#hora_salida').val() <= $('#hora_entrada').val() && !$('#salida_dia_siguiente').is(':checked')) {
-                const resultado = await Swal.fire({ icon: 'question', title: 'La jornada cruza medianoche',
+                const resultado = await Swal.fire({
+                    icon: 'question', title: 'La jornada cruza medianoche',
                     text: '¿La salida corresponde al día siguiente?', showCancelButton: true,
-                    confirmButtonText: 'Sí, día siguiente', cancelButtonText: 'Revisar horas' });
+                    confirmButtonText: 'Sí, día siguiente', cancelButtonText: 'Revisar horas'
+                });
                 if (!resultado.isConfirmed) return;
                 $('#salida_dia_siguiente').prop('checked', true);
                 calcularHoras();
@@ -191,14 +201,18 @@ $(function () {
             const id = Number($('#jornada_id').val()) || null;
             const anterior = jornadaEditada;
             if (anterior && anterior.estado_codigo === 'CONFIRMADO_EMPLEADO') {
-                const resultado = await Swal.fire({ icon: 'warning', title: 'Se requiere nueva confirmación',
+                const resultado = await Swal.fire({
+                    icon: 'warning', title: 'Se requiere nueva confirmación',
                     text: 'Al guardar, la jornada volverá a borrador y se invalidará la confirmación anterior del empleado.',
-                    showCancelButton: true, confirmButtonText: 'Guardar cambios', cancelButtonText: 'Cancelar' });
+                    showCancelButton: true, confirmButtonText: 'Guardar cambios', cancelButtonText: 'Cancelar'
+                });
                 if (!resultado.isConfirmed) return;
             }
-            const fila = { jornada_id: id, fecha: $('#fecha').val(), hora_entrada: $('#hora_entrada').val(),
+            const fila = {
+                jornada_id: id, fecha: $('#fecha').val(), hora_entrada: $('#hora_entrada').val(),
                 hora_salida: $('#hora_salida').val(), cruza_medianoche: $('#salida_dia_siguiente').is(':checked'),
-                ubicacion: $('#ubicacion').val(), actividad: $('#actividad').val(), observaciones: $('#observaciones').val() };
+                ubicacion: $('#ubicacion').val(), actividad: $('#actividad').val(), observaciones: $('#observaciones').val()
+            };
             let respuesta;
             if (id) {
                 // El empleado proviene de la jornada elegida, nunca de la selección múltiple.
@@ -206,24 +220,39 @@ $(function () {
                     empleado_id: jornadaEditada.empleado_id, jornadas: JSON.stringify([fila])
                 }, true);
             } else {
-                const resultado = await Swal.fire({ icon: 'question', title: 'Registrar jornada para varios empleados',
+                const resultado = await Swal.fire({
+                    icon: 'question', title: 'Registrar jornada para varios empleados',
                     text: 'Se guardará la misma jornada para ' + empleadosSeleccionados.length +
                         ' empleado(s). Si alguno presenta un error, no se guardará ninguna jornada.',
-                    showCancelButton: true, confirmButtonText: 'Guardar para todos', cancelButtonText: 'Cancelar' });
+                    showCancelButton: true, confirmButtonText: 'Guardar para todos', cancelButtonText: 'Cancelar'
+                });
                 if (!resultado.isConfirmed) return;
-                Swal.fire({ title: 'Guardando jornadas...', text: 'Espere mientras se procesa el registro completo.',
+                Swal.fire({
+                    title: 'Guardando jornadas...', text: 'Espere mientras se procesa el registro completo.',
                     allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false,
-                    didOpen: () => Swal.showLoading() });
+                    didOpen: () => Swal.showLoading()
+                });
                 respuesta = await pedir('guardarJornadaEquipoVarios', {
                     empleados_ids: JSON.stringify(empleadosSeleccionados), jornada: JSON.stringify(fila)
                 }, true);
             }
             // Incluye el registro guardado en la consulta, incluso cuando estaba fuera del periodo visible.
-            JornadasPeriodo.seleccionar('#filtro_fechas', fila.fecha);
+            // Conserva el rango seleccionado si la jornada guardada pertenece al mismo.
+            const rango = $('#filtro_fechas').data('daterangepicker');
+            const fechaJornada = moment(fila.fecha, 'YYYY-MM-DD');
+
+            // Cambia al periodo correspondiente únicamente si la jornada está fuera del rango.
+            if (fechaJornada.isBefore(rango.startDate, 'day') ||
+                fechaJornada.isAfter(rango.endDate, 'day')) {
+                JornadasPeriodo.seleccionar('#filtro_fechas', fila.fecha);
+            }
+            //JornadasPeriodo.seleccionar('#filtro_fechas', fila.fecha);
             $('#filtro_estado').val('');
             limpiarFormulario();
-            await Swal.fire({ icon: 'success', title: 'Borrador guardado',
-                text: respuesta.message || 'Queda pendiente de confirmación por el empleado.' });
+            await Swal.fire({
+                icon: 'success', title: 'Borrador guardado',
+                text: respuesta.message || 'Queda pendiente de confirmación por el empleado.'
+            });
         } catch (xhr) {
             error(xhr, 'No se pudo guardar la jornada.');
         } finally {
@@ -240,9 +269,11 @@ $(function () {
         if (hayCambios()) {
             ocupado = true;
             actualizarControles();
-            const resultado = await Swal.fire({ icon: 'question', title: 'Hay cambios sin guardar',
+            const resultado = await Swal.fire({
+                icon: 'question', title: 'Hay cambios sin guardar',
                 text: '¿Desea descartarlos para editar esta jornada?', showCancelButton: true,
-                confirmButtonText: 'Descartar cambios', cancelButtonText: 'Continuar editando' });
+                confirmButtonText: 'Descartar cambios', cancelButtonText: 'Continuar editando'
+            });
             ocupado = false;
             actualizarControles();
             if (!resultado.isConfirmed) return;
@@ -270,10 +301,12 @@ $(function () {
         ocupado = true;
         actualizarControles();
         try {
-            const resultado = await Swal.fire({ icon: 'warning', title: 'Anular borrador', input: 'textarea',
+            const resultado = await Swal.fire({
+                icon: 'warning', title: 'Anular borrador', input: 'textarea',
                 inputLabel: 'Motivo de anulación', inputAttributes: { maxlength: '2000' }, showCancelButton: true,
                 confirmButtonText: 'Anular borrador', cancelButtonText: 'Cancelar',
-                inputValidator: valor => !valor || !valor.trim() ? 'Indique el motivo.' : undefined });
+                inputValidator: valor => !valor || !valor.trim() ? 'Indique el motivo.' : undefined
+            });
             if (!resultado.isConfirmed) return;
             await pedir('anularBorradorEquipo', { empleado_id: empleadoId, jornada_id: id, motivo: resultado.value }, true);
             if (Number($('#jornada_id').val()) === id) limpiarFormulario();
@@ -288,11 +321,13 @@ $(function () {
         ocupado = true;
         actualizarControles();
         try {
-            const resultado = await Swal.fire({ icon: 'question', title: 'Aprobar periodo',
+            const resultado = await Swal.fire({
+                icon: 'question', title: 'Aprobar periodo',
                 text: 'Se aprobarán ' + Number(resumen.total_confirmadas) + ' jornadas de ' + $('#historial_empleado_id option:selected').text() +
                     ', del ' + periodo.fecha_desde + ' al ' + periodo.fecha_hasta +
                     '. Quedarán pendientes de liquidación con la firma ya registrada por el empleado.',
-                showCancelButton: true, confirmButtonText: 'Registrar y aprobar', cancelButtonText: 'Cancelar' });
+                showCancelButton: true, confirmButtonText: 'Registrar y aprobar', cancelButtonText: 'Cancelar'
+            });
             if (!resultado.isConfirmed) return;
             const respuesta = await pedir('registrarAprobarEquipoIndividual', Object.assign({ empleado_id: empleadoId }, periodo), true);
             await Swal.fire({ icon: 'success', title: 'Periodo aprobado', text: respuesta.message });
@@ -354,9 +389,11 @@ $(function () {
             ocupado = true;
             $(this).val(empleadoId).trigger('change.select2');
             actualizarControles();
-            const resultado = await Swal.fire({ icon: 'question', title: 'Hay cambios sin guardar',
+            const resultado = await Swal.fire({
+                icon: 'question', title: 'Hay cambios sin guardar',
                 text: '¿Desea descartarlos para cambiar de empleado?', showCancelButton: true,
-                confirmButtonText: 'Descartar cambios', cancelButtonText: 'Continuar editando' });
+                confirmButtonText: 'Descartar cambios', cancelButtonText: 'Continuar editando'
+            });
             ocupado = false;
             actualizarControles();
             if (!resultado.isConfirmed) return;
@@ -379,10 +416,24 @@ $(function () {
     });
 
     JornadasPeriodo.inicializar('#filtro_fechas', {
-        locale: { format: 'YYYY-MM-DD', separator: ' - ', applyLabel: 'Aplicar', cancelLabel: 'Cancelar',
-            daysOfWeek: ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa'], firstDay: 1,
-            monthNames: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'] }
+        permitirRangoPersonalizado: true,
+        autoUpdateInput: true,
+        locale: {
+            format: 'YYYY-MM-DD',
+            separator: ' - ',
+            applyLabel: 'Aplicar',
+            cancelLabel: 'Cancelar',
+            customRangeLabel: 'Personalizado',
+            daysOfWeek: ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa'],
+            firstDay: 1,
+            monthNames: [
+                'Enero', 'Febrero', 'Marzo', 'Abril',
+                'Mayo', 'Junio', 'Julio', 'Agosto',
+                'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+            ]
+        }
     });
+
     $('#filtro_fechas').on('apply.daterangepicker', consultarHistorial);
     $('#btn-filtrar').on('click', consultarHistorial);
     $('#filtro_estado').on('change', mostrarHistorial);
